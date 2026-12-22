@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flor cósmica 3D</title>
+<style>
+  @font-face { font-family: "Figtree"; src: url(../fuentes/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { height: 100vh; overflow: hidden; background: #030306; color: #f4f3ee; font: 400 15px/1.4 "Figtree", sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #controles { position: fixed; left: 0; right: 0; bottom: 20px; display: flex; flex-wrap: wrap; justify-content: center;
+               align-items: center; gap: 8px 12px; padding: 0 16px; pointer-events: none; }
+  button { min-height: 44px; min-width: 96px; padding: 0 18px; border-radius: 6px; border: 1px solid #ffffff33; cursor: pointer;
+           background: #14141c; color: inherit; font: inherit; font-weight: 600; pointer-events: auto; transition: border-color .2s; }
+  button:hover { border-color: #ff6a55; }
+  button:active { background: #24242f; }
+  button:focus-visible { outline: 2px solid #ff6a55; outline-offset: 3px; }
+  p { color: #a3a3b0; }
+  .vista #controles { display: none; }
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="controles">
+  <button id="pausa">Pausar</button>
+  <button id="reinicio">Reiniciar</button>
+  <p id="ayuda">Arrastra para girar. Usa la rueda o dos dedos para acercar.</p>
+</div>
+
+<script>
+// ---------------- Configuración (segundos) ----------------
+const T_ROJA = 5, T_BLANCA = 7, T_GIRO = 14, T_CIERRE = 3;
+const CICLO = T_ROJA + T_BLANCA + T_GIRO + T_CIERRE;
+const PI = Math.PI;
+
+// ---------------- Construcción de la flor (igual que flor_001.py) ----------------
+const datos = [];                       // x, y, z, r, g, b, nace, grande, fase por partícula
+const azar = (a, b) => a + Math.random() * (b - a);
+
+function punto(x, y, z, [r, g, b], brillo, nace, grande = 0) {
+  datos.push([x, y, z, r * brillo, g * brillo, b * brillo, nace, grande, Math.random() * 2 * PI]);
+}
+
+function repetir(radio, lateral, n, giro, hacer) {
+  for (let k = 0; k < n; k++) {
+    const a = giro + k * 2 * PI / n, c = Math.cos(a), s = Math.sin(a);
+    hacer(radio * c - lateral * s, radio * s + lateral * c);
+  }
+}
+
+// Una corona de n pétalos dibujados con líneas de puntos
+function capa(n, r0, r1, ancho, giro, z0, z1, color, t0, t1, o = {}) {
+  const { venas = [1, .8, .6, .4, .2, 0], puntos = 60, forma = .8, brillo = 1, perlas = 9 } = o;
+  const curva = (u, v) => [
+    r0 + (r1 - r0) * u * (1 - .1 * Math.abs(v) * u),
+    v * ancho * Math.sin(PI * u ** forma),
+    z0 + (z1 - z0) * u ** 1.6 + .05 * v * v * Math.sin(PI * u)];
+  for (const v of new Set(venas.flatMap(k => k ? [k, -k] : [0]))) {
+    const borde = Math.abs(v) === 1;
+    for (let i = 0; i < puntos; i++) {
+      const u = i / (puntos - 1), [r, l, z] = curva(u, v);
+      const nace = t0 + (t1 - t0) * (.75 * u + .25 * (1 - Math.abs(v)));
+      repetir(r, l, n, giro, (x, y) => punto(x + azar(-.003, .003), y + azar(-.003, .003), z, color,
+        brillo * (borde ? 1 : .42) * azar(.5, 1.2), nace));
+    }
+    if (borde) for (let i = 0; i < perlas; i++) {
+      const u = .25 + .75 * i / (perlas - 1), [r, l, z] = curva(u, v);
+      repetir(r, l, n, giro, (x, y) => punto(x, y, z, color, brillo * .9, t0 + (t1 - t0) * u, 1));
+    }
+  }
+}
+
+// Espirales decorativas, en pares simétricos
+function rizos(n, radio, tam, giro, z, color, t0, t1) {
+  for (const lado of [1, -1]) for (let i = 0; i < 70; i++) {
+    const s = i / 69, a = s * 3.4 * PI, r = tam * (1 - s) ** .8, nace = t0 + (t1 - t0) * s;
+    repetir(radio + r * Math.sin(a), lado * (tam * 1.15 - r * Math.cos(a)), n, giro, (x, y) => {
+      punto(x, y, z, color, .75, nace);
+      if (i % 14 === 0) punto(x, y, z, color, .8, nace, 1);
+    });
+  }
+}
+
+function crearFlor() {
+  const rojo = [1, .10, .09], coral = [1, .20, .15], rosa = [1, .42, .32];
+  const plata = [.72, .84, .86], hielo = [.55, .75, .90], menta = [.62, .88, .78];
+  const a = T_ROJA, b = T_ROJA + T_BLANCA, encaje = [1, .86, .55];
+
+  capa(8,  0,   .10, .026, 0,       .20, .24, rosa,  0,   .9,  { puntos: 26, perlas: 4, brillo: .35 });
+  capa(10, .03, .17, .036, PI / 10, .16, .22, rosa,  .5,  1.7, { puntos: 34, perlas: 5, brillo: .4 });
+  capa(12, .06, .26, .046, 0,       .11, .19, coral, 1.1, 2.7, { puntos: 46, perlas: 6, brillo: .55 });
+  capa(12, .12, .37, .066, PI / 12, .05, .14, coral, 1.9, 3.8, { brillo: .75 });
+  capa(12, .18, .48, .086, 0,       0,   .09, rojo,  2.8, a,   { puntos: 74, forma: 1.05 });
+
+  capa(12, .36, .70, .085, PI / 12, -.03, .02, plata, a, a + 3, { venas: encaje, puntos: 90 });
+  capa(12, .42, .86, .115, 0, -.07, -.02, hielo, a + 1, a + 4.4, { venas: encaje, puntos: 110, perlas: 13 });
+  capa(12, .56, 1, .125, PI / 12, -.11, -.07, plata, a + 2.2, a + 5.8, { venas: encaje, puntos: 120, perlas: 15 });
+  capa(24, .60, .80, .030, PI / 24, -.05, -.05, menta, a + 2.6, a + 4.6, { venas: [1, .5], puntos: 46, perlas: 5 });
+  capa(12, .80, 1.12, .060, 0, -.13, -.16, menta, a + 3.8, b - .6, { venas: [1, .6], puntos: 70 });
+  rizos(12, 1.05, .050, PI / 12, -.13, plata, a + 4.6, b);
+  rizos(12, .60, .026, 0, -.02, hielo, a + 2, a + 4);
+
+  for (let i = 0; i < 1500; i++) {                                 // polvo de estrellas
+    const g = azar(0, 2 * PI), r = Math.sqrt(azar(.02, 1.5));
+    punto(r * Math.cos(g), r * Math.sin(g), azar(-.35, .35), hielo, azar(.05, .35), a + r / 1.23 * T_BLANCA);
+  }
+  // Se mezclan para que las primeras sirvan como muestra al dibujar el resplandor
+  for (let i = datos.length - 1; i > 0; i--) {
+    const j = Math.random() * (i + 1) | 0;
+    [datos[i], datos[j]] = [datos[j], datos[i]];
+  }
+  return new Float32Array(datos.flat());
+}
+
+// ---------------- WebGL: la tarjeta gráfica mueve cada partícula ----------------
+const VERTICES = `
+attribute vec3 pos; attribute vec3 color; attribute vec3 extra;   // extra = nace, grande, fase
+uniform float t, cierre, dpr, halo; uniform vec2 giro, escala;
+varying vec3 vColor;
+void main() {
+  float edad = t - extra.x;
+  float p = clamp(edad / .9, 0., 1.);
+  p = 1. - pow(1. - p, 3.);
+  float luz = p * (1. + 2.2 * exp(-max(edad, 0.) * 2.5)) * (.85 + .15 * sin(t * 3. + extra.z));
+  float tam = .72 + .28 * p, ang = (1. - p) * .55 + t * .1;
+  tam *= 1. + cierre * cierre * (.6 + .5 * sin(extra.z));
+  ang += cierre * cierre * 1.5;
+  luz *= pow(1. - cierre, 1.5);
+
+  vec3 q = pos; float c = cos(ang), s = sin(ang);
+  q.xy = vec2(q.x * c - q.y * s, q.x * s + q.y * c) * tam;
+  c = cos(giro.x); s = sin(giro.x); q.yz = vec2(q.y * c - q.z * s, q.y * s + q.z * c);
+  c = cos(giro.y); s = sin(giro.y); q.xz = vec2(q.x * c + q.z * s, -q.x * s + q.z * c);
+
+  float f = 3.2 / max(3.2 - q.z, .3);
+  gl_Position = vec4(q.xy * f * escala, 0., 1.);
+  if (luz < .004) gl_Position = vec4(2., 2., 2., 1.);
+  gl_PointSize = halo > 0. ? 26. * f * dpr : (extra.y > .5 ? 7. : 2.6) * f * dpr;
+  vColor = color * luz * (halo > 0. ? .035 : (extra.y > .5 ? 1.1 : .95));
+}`;
+const PIXELES = `
+precision mediump float; varying vec3 vColor;
+void main() {
+  float d = length(gl_PointCoord - .5) * 2.;
+  float a = max(1. - d, 0.);
+  gl_FragColor = vec4(vColor * a * (.55 + a), 1.);
+}`;
+
+const lienzo = document.getElementById("lienzo");
+const gl = lienzo.getContext("webgl", { antialias: false, alpha: false });
+let t = 0, pausado = false, giroX = 0, giroY = 0, zoom = 1, previo = performance.now();
+
+function iniciar() {
+  const programa = gl.createProgram();
+  for (const [tipo, codigo] of [[gl.VERTEX_SHADER, VERTICES], [gl.FRAGMENT_SHADER, PIXELES]]) {
+    const s = gl.createShader(tipo);
+    gl.shaderSource(s, codigo); gl.compileShader(s); gl.attachShader(programa, s);
+  }
+  gl.linkProgram(programa);
+  if (!gl.getProgramParameter(programa, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(programa) || "WebGL");
+  gl.useProgram(programa);
+
+  const flor = crearFlor(), total = flor.length / 9;
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, flor, gl.STATIC_DRAW);
+  ["pos", "color", "extra"].forEach((nombre, i) => {
+    const lugar = gl.getAttribLocation(programa, nombre);
+    gl.enableVertexAttribArray(lugar);
+    gl.vertexAttribPointer(lugar, 3, gl.FLOAT, false, 36, i * 12);
+  });
+  const u = Object.fromEntries(["t", "cierre", "dpr", "halo", "giro", "escala"].map(n => [n, gl.getUniformLocation(programa, n)]));
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);                                     // la luz se suma
+  gl.clearColor(.012, .012, .024, 1);
+
+  function animar(ahora) {
+    if (!pausado) t = (t + Math.min((ahora - previo) / 1000, .1)) % CICLO;
+    previo = ahora;
+    const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+    if (lienzo.width !== Math.round(W * dpr) || lienzo.height !== Math.round(H * dpr)) {
+      lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr);
+      gl.viewport(0, 0, lienzo.width, lienzo.height);
+    }
+    // Giro 3D automático, con entrada y salida suaves
+    const inicio = T_ROJA + T_BLANCA, fin = inicio + T_GIRO;
+    let gx = giroX, gy = giroY;
+    if (t > inicio && t < fin) {
+      const k = (t - inicio) / T_GIRO, suave = Math.sin(PI * k) ** .8;
+      gx += .95 * suave * Math.cos(2 * PI * k);
+      gy += .85 * suave * Math.sin(4 * PI * k);
+    }
+    const lado = Math.min(W, H) * .86 * zoom;
+    gl.uniform1f(u.t, t); gl.uniform1f(u.cierre, Math.max(0, (t - fin) / T_CIERRE)); gl.uniform1f(u.dpr, dpr * Math.max(.7, Math.min(W, H) / 850));
+    gl.uniform2f(u.giro, gx, gy); gl.uniform2f(u.escala, lado / W, lado / H);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(u.halo, 1); gl.drawArrays(gl.POINTS, 0, total / 8 | 0);
+    gl.uniform1f(u.halo, 0); gl.drawArrays(gl.POINTS, 0, total);
+    requestAnimationFrame(animar);
+  }
+  requestAnimationFrame(animar);
+}
+
+// ---------------- Controles ----------------
+const botonPausa = document.getElementById("pausa");
+function pausar(si) { pausado = si; botonPausa.textContent = si ? "Seguir" : "Pausar"; }
+botonPausa.onclick = () => pausar(!pausado);
+document.getElementById("reinicio").onclick = () => { t = giroX = giroY = 0; zoom = 1; pausar(false); };
+const acercar = k => zoom = Math.min(4, Math.max(.4, zoom * k));
+
+const dedos = new Map();
+const separacion = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+lienzo.addEventListener("pointerdown", e => { lienzo.setPointerCapture(e.pointerId); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+lienzo.addEventListener("pointermove", e => {
+  const d = dedos.get(e.pointerId);
+  if (!d) return;
+  const antes = dedos.size === 2 ? separacion() : 0;
+  if (dedos.size === 1) { giroY += (e.clientX - d.x) * .006; giroX += (e.clientY - d.y) * .006; }
+  d.x = e.clientX; d.y = e.clientY;
+  if (antes) acercar(separacion() / antes);
+});
+for (const ev of ["pointerup", "pointercancel"]) lienzo.addEventListener(ev, e => dedos.delete(e.pointerId));
+lienzo.addEventListener("wheel", e => { e.preventDefault(); acercar(Math.exp(-e.deltaY * .0012)); }, { passive: false });
+addEventListener("keydown", e => {
+  if (e.target.tagName === "BUTTON") return;
+  if (e.code === "Space") { e.preventDefault(); pausar(!pausado); }
+  if (e.key === "r") document.getElementById("reinicio").click();
+});
+addEventListener("message", e => {
+  if (e.source === parent) document.body.classList.toggle("vista", e.data === "vista");
+});
+
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) { t = T_ROJA + T_BLANCA; pausar(true); }
+if (gl) iniciar();
+else document.getElementById("controles").textContent = "Tu navegador no tiene WebGL activo, así que la flor no se puede mostrar.";
+</script>
+</body>
+</html>

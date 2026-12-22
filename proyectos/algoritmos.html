@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algoritmos de Python animados</title>
+<style>
+  @font-face { font-family: "Figtree"; src: url(../fuentes/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+  @font-face { font-family: "JetBrains Mono"; src: url(../fuentes/jetbrains-mono.woff2) format("woff2"); font-display: swap; }
+  :root { --pizarra: #143229; --marco: #0d231c; --linea: #2f5548; --tiza: #f0f4ec; --suave: #a8c0b4;
+          --amarilla: #ffd95a; --coral: #ff8f73; --azul: #8fd0ff; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { height: 100vh; height: 100dvh; background: var(--pizarra); color: var(--tiza); font: 400 16px/1.5 "Figtree", sans-serif;
+         display: grid; grid-template: "menu titulo codigo" auto "menu escena codigo" 1fr "menu mandos codigo" auto / 216px 1fr minmax(430px, 33%); }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--amarilla); outline-offset: 2px; }
+
+  #menu { grid-area: menu; overflow-y: auto; padding: 24px 12px; background: var(--marco); scrollbar-width: thin; scrollbar-color: var(--linea) transparent; }
+  .dentro #menu { padding-top: 76px; }
+  #menu h2 { font-size: 14px; font-weight: 600; color: var(--suave); padding: 0 12px; margin: 16px 0 4px; }
+  #menu h2:first-child { margin-top: 0; }
+  #menu button { display: block; width: 100%; padding: 6px 12px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; transition: background .15s; }
+  #menu button:hover { background: #ffffff14; }
+  #menu button[aria-current="true"] { background: var(--amarilla); color: var(--marco); font-weight: 600; }
+  #selector { display: none; }
+
+  #titulo { grid-area: titulo; padding: 24px 32px 0; }
+  h1 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+  #idea { max-width: 62ch; margin-top: 4px; color: var(--suave); }
+
+  #escena { grid-area: escena; position: relative; min-height: 0; min-width: 0; margin: 0 32px; }
+  svg#dibujo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  svg text { font-family: "Figtree", sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--tiza); font-weight: 600; }
+  g.p { transition: transform var(--dur, .25s) ease-out; }
+  g.p > rect, g.p > circle { fill: #28503f; stroke: var(--suave); stroke-width: 1.5; transition: fill .15s, stroke .15s; }
+  .mira > rect, .mira > circle { fill: var(--amarilla) !important; stroke: var(--amarilla) !important; }
+  .cambio > rect, .cambio > circle { fill: var(--coral) !important; stroke: var(--coral) !important; }
+  .listo > rect, .listo > circle { fill: var(--azul) !important; stroke: var(--azul) !important; }
+  .mira > text, .cambio > text, .listo > text { fill: var(--marco); }
+  .barras g.p > text { fill: var(--tiza); }
+  .fuera { opacity: .3; }
+  .pared > rect { fill: var(--marco) !important; stroke: none !important; }
+  .suelto > rect { fill: none !important; stroke: none !important; }
+  .suelto > text { fill: var(--suave); }
+  .indice > text { fill: var(--amarilla); font-weight: 700; }
+  line, path.f { stroke: #6f9585; stroke-width: 2; fill: none; transition: stroke .15s; }
+  line.mira { stroke: var(--amarilla); stroke-width: 4; } line.listo { stroke: var(--azul); stroke-width: 4; } line.cambio { stroke: var(--coral); stroke-width: 4; }
+
+  #mandos { grid-area: mandos; padding: 0 32px 24px; }
+  #mensaje { min-height: 56px; display: flex; align-items: center; font-size: 19px; line-height: 1.35; font-weight: 500; }
+  #avance { width: 100%; height: 24px; accent-color: var(--amarilla); cursor: pointer; }
+  #botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  #botones button { min-height: 44px; min-width: 44px; padding: 0 16px; border: 1px solid var(--linea); border-radius: 6px; background: var(--marco); cursor: pointer; font-weight: 600; transition: border-color .15s; }
+  #botones button:hover:not(:disabled) { border-color: var(--amarilla); }
+  #botones button:active:not(:disabled) { background: #1b4336; }
+  #botones button:disabled { opacity: .4; cursor: default; }
+  #botones #jugar { background: var(--amarilla); border-color: var(--amarilla); color: var(--marco); min-width: 104px; }
+  #botones label { display: flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--suave); }
+  #rapidez { width: 110px; accent-color: var(--amarilla); }
+
+  #lado { grid-area: codigo; background: var(--marco); overflow: auto; padding: 24px 0; }
+  #lado h2 { font-size: 16px; font-weight: 600; padding: 0 24px 12px; }
+  pre { font: 400 13px/1.8 "JetBrains Mono", monospace; font-variant-ligatures: none; min-width: max-content; }
+  pre span.l { display: block; padding: 0 24px 0 21px; border-left: 3px solid transparent; }
+  pre span.l.aqui { background: #ffd95a26; border-color: var(--amarilla); }
+  .k { color: var(--coral); } .s { color: var(--azul); } .c { color: var(--suave); }
+  #lado dl { padding: 20px 24px 0; color: var(--suave); }
+  #lado dt { font-weight: 600; color: var(--tiza); } #lado dd { margin-bottom: 12px; }
+  .clave { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 8px; }
+
+  @media (max-width: 1150px) {
+    body { height: auto; min-height: 100dvh; display: flex; flex-direction: column; }
+    #menu { display: none; }
+    #selector { display: block; min-height: 44px; margin: 8px 16px 0; padding: 0 12px; border-radius: 6px; border: 1px solid var(--linea); background: var(--marco); }
+    .dentro #selector { margin: 16px 16px 0 68px; }
+    #titulo { padding: 16px 16px 0; } h1 { font-size: 26px; }
+    #escena { height: 44vh; min-height: 280px; margin: 0 16px; flex: none; }
+    #mandos { padding: 0 16px 16px; } #mensaje { font-size: 17px; }
+    #botones label { margin-left: 0; }
+    #lado { flex: 1; }
+  }
+  [hidden] { display: none !important; }
+  /* Vista previa de la portada: solo el dibujo */
+  .vista { display: block; } .vista > :not(#escena):not(svg) { display: none !important; }
+  .vista #escena { position: fixed; inset: 8%; height: auto; margin: 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<nav id="menu" aria-label="Algoritmos"></nav>
+<select id="selector" aria-label="Elegir algoritmo"></select>
+<div id="titulo"><h1 id="nombre"></h1><p id="idea"></p></div>
+<div id="escena"><svg id="dibujo" role="img" aria-label="Animación del algoritmo"><g id="lineas"></g><g id="piezas"></g></svg></div>
+<div id="mandos">
+  <p id="mensaje"></p>
+  <input id="avance" type="range" min="0" value="0" aria-label="Paso actual">
+  <div id="botones">
+    <button id="jugar">Pausar</button>
+    <button id="atras">Anterior</button>
+    <button id="adelante">Siguiente</button>
+    <button id="nuevos">Nuevos datos</button>
+    <label>Velocidad <input id="rapidez" type="range" min="1" max="10" value="5"></label>
+  </div>
+</div>
+<aside id="lado">
+  <h2>Código en Python</h2>
+  <pre id="codigo"></pre>
+  <dl>
+    <dt>Costo</dt><dd id="costo"></dd>
+    <dt>Colores</dt>
+    <dd><i class="clave" style="background:var(--amarilla)"></i>revisando<br>
+        <i class="clave" style="background:var(--coral)"></i>cambiando o descartado<br>
+        <i class="clave" style="background:var(--azul)"></i>listo</dd>
+  </dl>
+</aside>
+
+<script>
+"use strict";
+// ---------------- Datos de ejemplo ----------------
+const azar = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const lista = (n, a, b) => Array.from({ length: n }, () => azar(a, b));
+const fichas = valores => valores.map((v, id) => ({ id, v }));       // id fijo: la ficha se mueve sin parpadear
+const distintos = (n, a, b) => { const s = new Set(); while (s.size < n) s.add(azar(a, b)); return [...s]; };
+const inf = Infinity;
+
+const NODOS = { A: [.08, .5], B: [.3, .14], C: [.3, .86], D: [.52, .5], E: [.74, .14], F: [.74, .86], G: [.94, .5] };
+const PARES = ["AB", "AC", "BD", "CD", "BE", "CF", "DE", "DF", "EG", "FG"];
+function crearGrafo() {
+  const g = Object.fromEntries(Object.keys(NODOS).map(n => [n, {}]));
+  for (const [a, b] of PARES) g[a][b] = g[b][a] = azar(1, 9);
+  return g;
+}
+const FILAS = 8, COLS = 12;
+function crearMapa() {
+  for (;;) {
+    const m = Array.from({ length: FILAS }, () => Array.from({ length: COLS }, () => Math.random() < .27 ? "#" : "."));
+    m[FILAS - 1][0] = m[0][COLS - 1] = ".";
+    const vistos = new Set([(FILAS - 1) * COLS]), cola = [[FILAS - 1, 0]];
+    while (cola.length) for (const v of vecinos(m, cola.pop())) {
+      const k = v[0] * COLS + v[1];
+      if (!vistos.has(k)) { vistos.add(k); cola.push(v); }
+    }
+    if (vistos.has(COLS - 1)) return m.map(f => f.join(""));
+  }
+}
+function vecinos(m, [f, c]) {
+  return [[f + 1, c], [f - 1, c], [f, c + 1], [f, c - 1]]
+    .filter(([x, y]) => x >= 0 && x < FILAS && y >= 0 && y < COLS && m[x][y] !== "#");
+}
+const comparar = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return 0; };
+const sacarMenor = cola => cola.sort(comparar).shift();              // equivale a heappop
+
+// ---------------- Algoritmos ----------------
+// Cada paso es: [línea de código, dibujo, explicación]
+const barras = (a, m = {}, p = {}) => ({ tipo: "barras", a: a.slice(), m, p });
+const celdas = (a, m = {}, p = {}, nota = "") => ({ tipo: "celdas", a, m, p, nota });
+const rango = (a, b, cls, m = {}) => { for (let i = a; i < b; i++) m[i] = cls; return m; };
+
+const ALGORITMOS = [
+{ id: "for", grupo: "Control", nombre: "for con if", costo: "O(n): un paso por dato",
+  idea: "Recorre todos los datos y actúa solo cuando se cumple una condición.",
+  datos: () => [lista(8, 5, 20)],
+  codigo: `def contar_aprobados(notas):
+    aprobados = 0
+    for nota in notas:
+        if nota >= 13:
+            aprobados += 1
+    return aprobados`,
+  *pasos(n) {
+    const a = fichas(n), m = {}; let c = 0; const nota = () => `aprobados = ${c}`;
+    yield [2, celdas(a, {}, {}, nota()), "El contador empieza en 0."];
+    for (let i = 0; i < n.length; i++) {
+      yield [3, celdas(a, { ...m, [i]: "mira" }, { nota: i }, nota()), `Toma la nota ${n[i]}.`];
+      if (n[i] >= 13) { c++; m[i] = "listo"; yield [5, celdas(a, { ...m }, { nota: i }, nota()), `${n[i]} es 13 o más: suma uno.`]; }
+      else { m[i] = "fuera"; yield [4, celdas(a, { ...m, [i]: "cambio" }, { nota: i }, nota()), `${n[i]} es menor que 13: no suma.`]; }
+    }
+    yield [6, celdas(a, { ...m }, {}, nota()), `Terminó el recorrido: ${c} aprobados.`];
+    return c;
+  } },
+{ id: "while", grupo: "Control", nombre: "while", costo: "O(n) en el peor caso",
+  idea: "Repite mientras la condición sea verdadera, sin saber de antemano cuántas veces.",
+  datos: () => [lista(8, 3, 15), 40],
+  codigo: `def sumar_hasta(datos, limite):
+    total, i = 0, 0
+    while i < len(datos) and total < limite:
+        total += datos[i]
+        i += 1
+    return total`,
+  *pasos(d, lim) {
+    const a = fichas(d); let t = 0, i = 0; const nota = () => `total = ${t}, límite = ${lim}`;
+    yield [2, celdas(a, {}, { i }, nota()), "El total y la posición empiezan en 0."];
+    while (i < d.length && t < lim) {
+      yield [3, celdas(a, rango(0, i, "listo", { [i]: "mira" }), { i }, nota()), `${t} es menor que ${lim}: entra al bucle.`];
+      t += d[i]; yield [4, celdas(a, rango(0, i + 1, "listo"), { i }, nota()), `Suma ${d[i]}. El total es ${t}.`];
+      i++;
+    }
+    yield [6, celdas(a, rango(0, i, "listo", rango(i, d.length, "fuera")), {}, nota()),
+      t >= lim ? `${t} ya llegó al límite: el bucle termina.` : "Se acabaron los datos: el bucle termina."];
+    return t;
+  } },
+{ id: "recursividad", grupo: "Control", nombre: "Recursividad", costo: "O(n) en tiempo y en memoria",
+  idea: "Una función que se llama a sí misma con un problema más pequeño, hasta llegar a un caso base.",
+  datos: () => [azar(4, 6)],
+  codigo: `def factorial(n):
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)`,
+  *pasos(n) {
+    const p = []; const v = m => ({ tipo: "pila", a: p.map(x => ({ ...x })), m: m || {} });
+    for (let k = n; k >= 1; k--) {
+      p.push({ id: k, v: `factorial(${k})` });
+      yield [k > 1 ? 4 : 2, v({ [p.length - 1]: "mira" }), k > 1 ? `factorial(${k}) queda en espera de factorial(${k - 1}).` : "Caso base: ya no se llama más."];
+    }
+    let r = 1;
+    for (let k = 1; k <= n; k++) {
+      r *= k; p[p.length - 1].v = `factorial(${k}) = ${r}`;
+      yield [k > 1 ? 4 : 3, v({ [p.length - 1]: "listo" }), k > 1 ? `${k} × ${r / k} = ${r}. Devuelve el resultado.` : "Devuelve 1."];
+      if (k < n) p.pop();
+    }
+    return r;
+  } },
+
+{ id: "pila", grupo: "Datos", nombre: "Pila", costo: "O(1) al poner y al sacar",
+  idea: "El último en entrar es el primero en salir, como una torre de platos. Así funciona Deshacer.",
+  datos: () => [],
+  codigo: `pila = []
+pila.append("A")
+pila.append("B")
+pila.append("C")
+pila.pop()        # sale C
+pila.append("D")
+pila.pop()        # sale D
+pila.pop()        # sale B`,
+  *pasos() {
+    const p = []; let id = 0; const v = (m = {}) => ({ tipo: "pila", a: p.slice(), m });
+    yield [1, v(), "La pila empieza vacía."];
+    for (const [l, x] of [[2, "A"], [3, "B"], [4, "C"], [5], [6, "D"], [7], [8]]) {
+      if (x) { p.push({ id: id++, v: x }); yield [l, v({ [p.length - 1]: "mira" }), `Entra ${x} y queda arriba.`]; }
+      else { yield [l, v({ [p.length - 1]: "cambio" }), `Sale ${p[p.length - 1].v}, el de más arriba.`]; p.pop(); yield [l, v(), "Los demás no se mueven."]; }
+    }
+    return p.map(x => x.v);
+  } },
+{ id: "cola", grupo: "Datos", nombre: "Cola", costo: "O(1) al entrar y al salir",
+  idea: "El primero en entrar es el primero en salir, como la fila de una tienda.",
+  datos: () => [],
+  codigo: `from collections import deque
+cola = deque()
+cola.append("A")
+cola.append("B")
+cola.append("C")
+cola.popleft()    # sale A
+cola.append("D")
+cola.popleft()    # sale B`,
+  *pasos() {
+    const p = []; let id = 0; const v = (m = {}) => celdas(p.slice(), m, p.length ? { frente: 0 } : {});
+    yield [2, v(), "La cola empieza vacía."];
+    for (const [l, x] of [[3, "A"], [4, "B"], [5, "C"], [6], [7, "D"], [8]]) {
+      if (x) { p.push({ id: id++, v: x }); yield [l, v({ [p.length - 1]: "mira" }), `Entra ${x} y se pone al final.`]; }
+      else { yield [l, v({ 0: "cambio" }), `Sale ${p[0].v}, que llegó primero.`]; p.shift(); yield [l, v(), "Los demás avanzan un lugar."]; }
+    }
+    return p.map(x => x.v);
+  } },
+{ id: "lista", grupo: "Datos", nombre: "Lista enlazada", costo: "O(n) en tiempo, O(1) en memoria",
+  idea: "Cada nodo apunta al siguiente. Para invertirla no se mueve ningún dato: solo se voltean las flechas.",
+  datos: () => [distintos(5, 1, 99)],
+  codigo: `def invertir(cabeza):
+    previo, actual = None, cabeza
+    while actual:
+        siguiente = actual.sig
+        actual.sig = previo
+        previo = actual
+        actual = siguiente
+    return previo`,
+  *pasos(d) {
+    const a = fichas(d), sig = d.map((_, i) => i + 1 < d.length ? i + 1 : null);
+    const v = (m, p) => ({ tipo: "lista", a, sig: sig.slice(), m, p });
+    let previo = null, actual = 0;
+    const p = () => ({ ...(previo !== null && { previo }), ...(actual !== null && { actual }) });
+    yield [2, v({}, p()), "Empieza en la cabeza. Todavía no hay nada detrás."];
+    while (actual !== null) {
+      const s = sig[actual];
+      yield [4, v({ [actual]: "mira" }, p()), s === null ? "No hay siguiente: es el último nodo." : `Guarda el siguiente (${d[s]}) para no perderlo.`];
+      sig[actual] = previo;
+      yield [5, v({ [actual]: "cambio" }, p()), previo === null ? `${d[actual]} deja de apuntar: será el último.` : `Ahora ${d[actual]} apunta hacia atrás, a ${d[previo]}.`];
+      previo = actual; actual = s;
+      yield [7, v({}, p()), "Avanza un nodo."];
+    }
+    yield [8, v(rango(0, d.length, "listo"), { cabeza: previo }), `Lista invertida. La nueva cabeza es ${d[previo]}.`];
+    return d.slice().reverse();
+  } },
+{ id: "bst", grupo: "Datos", nombre: "Árbol de búsqueda", costo: "O(log n) si está balanceado",
+  idea: "Los menores van a la izquierda y los mayores a la derecha. En cada paso se descarta una rama entera.",
+  datos: () => [[[50, 30, 70, 20, 40, 60, 80], [45, 60, 20, 75, 10, 52, 33], [55, 25, 80, 35, 12, 90, 68]][azar(0, 2)]],
+  codigo: `def insertar(nodo, valor):
+    if nodo is None:
+        return Nodo(valor)
+    if valor < nodo.valor:
+        nodo.izq = insertar(nodo.izq, valor)
+    else:
+        nodo.der = insertar(nodo.der, valor)
+    return nodo`,
+  *pasos(d) {
+    const n = {}; const v = (m, cae) => ({ tipo: "arbol", n: { ...n }, m, cae });   // lugar 1 = raíz; hijos: 2i y 2i+1
+    for (const x of d) {
+      let i = 1; const camino = {};
+      while (n[i] !== undefined) {
+        camino[i] = "mira";
+        yield [4, v({ ...camino }, { v: x, i }), `¿${x} es menor que ${n[i]}? ${x < n[i] ? "Sí: a la izquierda." : "No: a la derecha."}`];
+        i = 2 * i + (x < n[i] ? 0 : 1);
+      }
+      n[i] = x;
+      yield [3, v({ [i]: "listo" }), `Lugar libre: aquí queda ${x}.`];
+    }
+    const orden = d.slice().sort((a, b) => a - b);
+    yield [8, v(Object.fromEntries(Object.keys(n).map(k => [k, "listo"]))), `Leído de izquierda a derecha sale ordenado: ${orden.join(", ")}.`];
+    return orden;
+  } },
+
+{ id: "lineal", grupo: "Búsqueda", nombre: "Búsqueda lineal", costo: "O(n)",
+  idea: "Revisa uno por uno. Es lenta con muchos datos, pero funciona aunque estén desordenados.",
+  datos: () => { const d = distintos(9, 1, 99); return [d, d[azar(4, 8)]]; },
+  codigo: `def busqueda_lineal(datos, objetivo):
+    for i in range(len(datos)):
+        if datos[i] == objetivo:
+            return i
+    return -1`,
+  *pasos(d, x) {
+    const a = fichas(d), n = `objetivo = ${x}`;
+    yield [1, celdas(a, {}, {}, n), `Hay que encontrar el ${x}.`];
+    for (let i = 0; i < d.length; i++) {
+      yield [3, celdas(a, rango(0, i, "fuera", { [i]: "mira" }), { i }, n), `¿${d[i]} es ${x}? ${d[i] === x ? "Sí." : "No."}`];
+      if (d[i] === x) { yield [4, celdas(a, rango(0, i, "fuera", { [i]: "listo" }), { i }, n), `Encontrado en la posición ${i}, tras ${i + 1} revisiones.`]; return i; }
+    }
+    return -1;
+  } },
+{ id: "binaria", grupo: "Búsqueda", nombre: "Búsqueda binaria", costo: "O(log n)",
+  idea: "Mira el del medio y descarta la mitad que no sirve. Los datos deben estar ordenados.",
+  datos: () => { const d = distintos(11, 1, 99).sort((a, b) => a - b); return [d, d[azar(0, 10)]]; },
+  codigo: `def busqueda_binaria(datos, objetivo):
+    izq, der = 0, len(datos) - 1
+    while izq <= der:
+        medio = (izq + der) // 2
+        if datos[medio] == objetivo:
+            return medio
+        if datos[medio] < objetivo:
+            izq = medio + 1
+        else:
+            der = medio - 1
+    return -1`,
+  *pasos(d, x) {
+    const a = fichas(d), n = `objetivo = ${x}`; let i = 0, j = d.length - 1, c = 0;
+    const f = () => rango(0, i, "fuera", rango(j + 1, d.length, "fuera"));
+    yield [2, celdas(a, {}, { izq: i, der: j }, n), `Hay que encontrar el ${x} entre ${d.length} datos ordenados.`];
+    while (i <= j) {
+      const m = i + j >> 1; c++;
+      yield [4, celdas(a, { ...f(), [m]: "mira" }, { izq: i, medio: m, der: j }, n), `El del medio es ${d[m]}.`];
+      if (d[m] === x) { yield [6, celdas(a, { ...f(), [m]: "listo" }, { medio: m }, n), `Encontrado en la posición ${m}, tras ${c} ${c > 1 ? "revisiones" : "revisión"}.`]; return m; }
+      const menor = d[m] < x;
+      if (menor) i = m + 1; else j = m - 1;
+      yield [menor ? 8 : 10, celdas(a, f(), { izq: i, der: j }, n), `${d[m]} es ${menor ? "menor" : "mayor"} que ${x}: descarta ${menor ? "la izquierda" : "la derecha"}.`];
+    }
+    return -1;
+  } },
+
+{ id: "burbuja", grupo: "Ordenamiento", nombre: "Burbuja", costo: "O(n²)",
+  idea: "Compara vecinos y los intercambia si están al revés. En cada vuelta, el mayor llega al final.",
+  datos: () => [lista(10, 5, 99)],
+  codigo: `def burbuja(a):
+    for fin in range(len(a) - 1, 0, -1):
+        for i in range(fin):
+            if a[i] > a[i + 1]:
+                a[i], a[i + 1] = a[i + 1], a[i]
+    return a`,
+  *pasos(d) {
+    const a = fichas(d), n = a.length;
+    for (let fin = n - 1; fin > 0; fin--) for (let i = 0; i < fin; i++) {
+      const m = c => rango(fin + 1, n, "listo", { [i]: c, [i + 1]: c });
+      const x = a[i].v, y = a[i + 1].v;
+      yield [4, barras(a, m("mira")), `¿${x} es mayor que ${y}? ${x > y ? "Sí: hay que cambiarlos." : "No: se quedan."}`];
+      if (x > y) { [a[i], a[i + 1]] = [a[i + 1], a[i]]; yield [5, barras(a, m("cambio")), `Se intercambian ${x} y ${y}.`]; }
+    }
+    yield [6, barras(a, rango(0, n, "listo")), "Todo está ordenado."];
+    return a.map(x => x.v);
+  } },
+{ id: "seleccion", grupo: "Ordenamiento", nombre: "Selección", costo: "O(n²)",
+  idea: "Busca el menor de los que faltan y lo pone en su lugar. Hace muy pocos intercambios.",
+  datos: () => [lista(10, 5, 99)],
+  codigo: `def seleccion(a):
+    for i in range(len(a)):
+        menor = i
+        for j in range(i + 1, len(a)):
+            if a[j] < a[menor]:
+                menor = j
+        a[i], a[menor] = a[menor], a[i]
+    return a`,
+  *pasos(d) {
+    const a = fichas(d), n = a.length;
+    for (let i = 0; i < n; i++) {
+      let k = i; const m = () => rango(0, i, "listo");
+      for (let j = i + 1; j < n; j++) {
+        const es = a[j].v < a[k].v;
+        yield [5, barras(a, { ...m(), [k]: "cambio", [j]: "mira" }, { menor: k, j }), `¿${a[j].v} es menor que ${a[k].v}? ${es ? "Sí: es el nuevo menor." : "No."}`];
+        if (es) k = j;
+      }
+      const v = a[k].v; [a[i], a[k]] = [a[k], a[i]];
+      yield [7, barras(a, { ...m(), [i]: "listo" }), `${v} va a la posición ${i}.`];
+    }
+    yield [8, barras(a, rango(0, n, "listo")), "Todo está ordenado."];
+    return a.map(x => x.v);
+  } },
+{ id: "insercion", grupo: "Ordenamiento", nombre: "Inserción", costo: "O(n²), y O(n) si ya casi está ordenado",
+  idea: "Toma cada dato y lo desliza hasta su sitio, como cuando ordenas cartas en la mano.",
+  datos: () => [lista(10, 5, 99)],
+  codigo: `def insercion(a):
+    for i in range(1, len(a)):
+        j = i
+        while j > 0 and a[j - 1] > a[j]:
+            a[j - 1], a[j] = a[j], a[j - 1]
+            j -= 1
+    return a`,
+  *pasos(d) {
+    const a = fichas(d), n = a.length;
+    for (let i = 1; i < n; i++) {
+      let j = i; const m = () => rango(0, i + 1, "listo");
+      yield [3, barras(a, { ...rango(0, i, "listo"), [j]: "mira" }, { j }), `Toma ${a[j].v} para ubicarlo entre los anteriores.`];
+      while (j > 0 && a[j - 1].v > a[j].v) {
+        const [x, y] = [a[j - 1].v, a[j].v]; [a[j - 1], a[j]] = [a[j], a[j - 1]]; j--;
+        yield [5, barras(a, { ...m(), [j]: "cambio" }, { j }), `${x} es mayor que ${y}: le cede el lugar.`];
+      }
+      yield [4, barras(a, m()), `${a[j].v} ya está en su sitio.`];
+    }
+    yield [7, barras(a, rango(0, n, "listo")), "Todo está ordenado."];
+    return a.map(x => x.v);
+  } },
+{ id: "merge", grupo: "Ordenamiento", nombre: "Merge sort", costo: "O(n log n) comparaciones. Esta versión corta usa insert, que mueve datos de más",
+  idea: "Divide la lista en mitades, ordena cada una y las une comparando sus primeros elementos.",
+  datos: () => [lista(12, 5, 99)],
+  codigo: `def merge_sort(a, ini, fin):
+    if fin - ini <= 1:
+        return
+    m = (ini + fin) // 2
+    merge_sort(a, ini, m)
+    merge_sort(a, m, fin)
+    i, j = ini, m
+    while i < j < fin:
+        if a[j] < a[i]:
+            a.insert(i, a.pop(j))
+            j += 1
+        i += 1`,
+  *pasos(d) {
+    const a = fichas(d), n = a.length;
+    const fuera = (x, y) => rango(0, x, "fuera", rango(y, n, "fuera"));
+    function* ms(ini, fin) {
+      if (fin - ini <= 1) return;
+      const m = ini + fin >> 1;
+      yield [4, barras(a, fuera(ini, fin)), `Divide este tramo de ${fin - ini} en dos mitades.`];
+      yield* ms(ini, m); yield* ms(m, fin);
+      let i = ini, j = m;
+      while (i < j && j < fin) {
+        const f = () => ({ ...fuera(ini, fin), ...rango(ini, i, "listo") }), x = a[i].v, y = a[j].v;
+        yield [9, barras(a, { ...f(), [i]: "mira", [j]: "mira" }, { i, j }), `Compara ${x} con ${y}: va primero ${y < x ? y : x}.`];
+        if (y < x) { a.splice(i, 0, a.splice(j, 1)[0]); yield [10, barras(a, { ...f(), [i]: "cambio" }), `${y} pasa adelante.`]; j++; }
+        i++;
+      }
+      yield [8, barras(a, { ...fuera(ini, fin), ...rango(ini, fin, "listo") }), "Este tramo ya está ordenado."];
+    }
+    yield* ms(0, n);
+    return a.map(x => x.v);
+  } },
+{ id: "quick", grupo: "Ordenamiento", nombre: "Quick sort", costo: "O(n log n) en promedio, O(n²) en el peor caso",
+  idea: "Elige un pivote, deja a la izquierda los menores y a la derecha los demás, y repite en cada lado.",
+  datos: () => [lista(12, 5, 99)],
+  codigo: `def quick_sort(a, ini, fin):
+    if ini >= fin:
+        return
+    pivote, p = a[fin], ini
+    for i in range(ini, fin):
+        if a[i] < pivote:
+            a[i], a[p] = a[p], a[i]
+            p += 1
+    a[p], a[fin] = a[fin], a[p]
+    quick_sort(a, ini, p - 1)
+    quick_sort(a, p + 1, fin)`,
+  *pasos(d) {
+    const a = fichas(d), n = a.length, hechos = {};
+    function* qs(ini, fin) {
+      if (ini > fin) return;
+      if (ini === fin) { hechos[ini] = "listo"; yield [3, barras(a, { ...hechos }), `${a[ini].v} queda solo: ya está en su lugar.`]; return; }
+      const f = () => ({ ...rango(0, ini, "fuera", rango(fin + 1, n, "fuera")), ...hechos }), pv = a[fin].v; let p = ini;
+      yield [4, barras(a, { ...f(), [fin]: "cambio" }, { pivote: fin }), `El pivote es ${pv}.`];
+      for (let i = ini; i < fin; i++) {
+        const x = a[i].v;
+        yield [6, barras(a, { ...f(), [fin]: "cambio", [i]: "mira" }, { p, pivote: fin }), `¿${x} es menor que ${pv}? ${x < pv ? "Sí: va a la izquierda." : "No: se queda."}`];
+        if (x < pv) { if (i !== p) { [a[i], a[p]] = [a[p], a[i]]; yield [7, barras(a, { ...f(), [fin]: "cambio", [p]: "mira" }, { pivote: fin }), `${x} pasa a la izquierda.`]; } p++; }
+      }
+      [a[p], a[fin]] = [a[fin], a[p]]; hechos[p] = "listo";
+      yield [9, barras(a, f()), `${pv} queda en su posición definitiva.`];
+      yield* qs(ini, p - 1); yield* qs(p + 1, fin);
+    }
+    yield* qs(0, n - 1);
+    yield [11, barras(a, rango(0, n, "listo")), "Todo está ordenado."];
+    return a.map(x => x.v);
+  } },
+
+{ id: "bfs", grupo: "Grafos", nombre: "BFS, por niveles", costo: "O(nodos + aristas)",
+  idea: "Visita primero a los vecinos cercanos y luego a los lejanos. Usa una cola.",
+  datos: () => [crearGrafo()], sinDatos: true,
+  codigo: `def bfs(grafo, inicio):
+    vistos = [inicio]
+    cola = deque([inicio])
+    while cola:
+        nodo = cola.popleft()
+        for vecino in grafo[nodo]:
+            if vecino not in vistos:
+                vistos.append(vecino)
+                cola.append(vecino)
+    return vistos`,
+  *pasos(g) {
+    const vistos = ["A"], cola = ["A"], m = { A: "mira" }, e = {};
+    const v = x => ({ tipo: "grafo", g, m: { ...m, ...x }, e: { ...e }, nota: `cola: ${cola.join(" ") || "vacía"}` });
+    yield [3, v(), "Empieza en A y lo pone en la cola."];
+    while (cola.length) {
+      const n = cola.shift(); m[n] = "cambio";
+      yield [5, v(), `Sale ${n} de la cola.`];
+      for (const x in g[n]) if (!vistos.includes(x)) {
+        vistos.push(x); cola.push(x); m[x] = "mira"; e[n + x] = "listo";
+        yield [9, v(), `${x} es nuevo: entra a la cola.`];
+      }
+      m[n] = "listo"; yield [6, v(), `${n} está completo.`];
+    }
+    yield [10, v(), `Orden de visita: ${vistos.join(", ")}.`];
+    return vistos;
+  } },
+{ id: "dfs", grupo: "Grafos", nombre: "DFS, en profundidad", costo: "O(nodos + aristas)",
+  idea: "Avanza por un camino hasta el fondo y solo entonces retrocede. Sirve para laberintos.",
+  datos: () => [crearGrafo()], sinDatos: true,
+  codigo: `def dfs(grafo, nodo, vistos):
+    vistos.append(nodo)
+    for vecino in grafo[nodo]:
+        if vecino not in vistos:
+            dfs(grafo, vecino, vistos)
+    return vistos`,
+  *pasos(g) {
+    const vistos = [], m = {}, e = {}, camino = [];
+    const v = () => ({ tipo: "grafo", g, m: { ...m }, e: { ...e }, nota: `camino: ${camino.join(" ") || "terminado"}` });
+    function* ir(n) {
+      vistos.push(n); camino.push(n); m[n] = "cambio";
+      yield [2, v(), `Visita ${n}.`];
+      for (const x in g[n]) if (!vistos.includes(x)) {
+        m[n] = "mira"; e[n + x] = "listo";
+        yield [5, v(), `De ${n} baja a ${x}.`];
+        yield* ir(x); m[n] = "cambio";
+      }
+      camino.pop(); m[n] = "listo";
+      yield [6, v(), `${n} no tiene más vecinos nuevos${camino.length ? `: vuelve a ${camino[camino.length - 1]}` : ""}.`];
+    }
+    yield* ir("A");
+    yield [6, v(), `Orden de visita: ${vistos.join(", ")}.`];
+    return vistos;
+  } },
+{ id: "dijkstra", grupo: "Grafos", nombre: "Dijkstra", costo: "O((nodos + aristas) log nodos)",
+  idea: "Encuentra la distancia más corta desde un punto a todos los demás. Es la base de los mapas.",
+  datos: () => [crearGrafo()],
+  codigo: `def dijkstra(grafo, inicio):
+    dist = {inicio: 0}
+    cola = [(0, inicio)]
+    while cola:
+        d, nodo = heappop(cola)
+        if d > dist[nodo]:
+            continue
+        for vecino, peso in grafo[nodo].items():
+            if d + peso < dist.get(vecino, inf):
+                dist[vecino] = d + peso
+                heappush(cola, (d + peso, vecino))
+    return dist`,
+  *pasos(g) {
+    const dist = { A: 0 }, cola = [[0, "A"]], m = {}, padre = {};
+    const v = (x, y) => ({ tipo: "grafo", g, pesos: true, dist: { ...dist }, m: { ...m, ...x },
+      e: { ...Object.fromEntries(Object.entries(padre).map(([h, p]) => [p + h, "listo"])), ...y },
+      nota: `cola: ${cola.slice().sort(comparar).map(([d, n]) => n + d).join(" ") || "vacía"}` });
+    yield [3, v({ A: "mira" }), "La distancia hasta A es 0. Las demás aún no se conocen."];
+    while (cola.length) {
+      const [d, n] = sacarMenor(cola);
+      if (d > dist[n]) { yield [7, v(), `Ya había una ruta mejor a ${n}: se ignora.`]; continue; }
+      yield [5, v({ [n]: "cambio" }), `${n} es el más cercano pendiente, a distancia ${d}.`];
+      for (const x in g[n]) {
+        const nuevo = d + g[n][x], viejo = dist[x] ?? inf;
+        if (m[x] === "listo") continue;
+        if (nuevo < viejo) {
+          dist[x] = nuevo; padre[x] = n; cola.push([nuevo, x]);
+          yield [10, v({ [n]: "cambio", [x]: "mira" }, { [n + x]: "mira" }), `${d} + ${g[n][x]} = ${nuevo}: ${viejo === inf ? `primera ruta a ${x}` : `mejora el ${viejo} de ${x}`}.`];
+        } else yield [9, v({ [n]: "cambio", [x]: "mira" }, { [n + x]: "cambio" }), `${d} + ${g[n][x]} = ${nuevo}: no mejora el ${viejo} de ${x}.`];
+      }
+      m[n] = "listo";
+    }
+    yield [12, v(), `Listo. Llegar de A a G cuesta ${dist.G}.`];
+    return dist;
+  } },
+{ id: "aestrella", grupo: "Grafos", nombre: "A*, buscar camino", costo: "Depende del mapa y de qué tan buena sea la estimación",
+  idea: "Como Dijkstra, pero estima cuánto falta para la meta y explora primero lo prometedor. Se usa en videojuegos.",
+  datos: () => [crearMapa()],
+  codigo: `def a_estrella(mapa, inicio, meta):
+    cola, costo = [(0, inicio)], {inicio: 0}
+    while cola:
+        _, celda = heappop(cola)
+        if celda == meta:
+            return costo[meta]
+        for v in vecinos(mapa, celda):
+            nuevo = costo[celda] + 1
+            if nuevo < costo.get(v, inf):
+                costo[v] = nuevo
+                heappush(cola, (nuevo + estimado(v, meta), v))`,
+  *pasos(mapa) {
+    const ini = [FILAS - 1, 0], meta = [0, COLS - 1], k = c => c[0] * COLS + c[1];
+    const costo = { [k(ini)]: 0 }, padre = {}, cola = [[0, ...ini]], m = {};
+    const v = x => ({ tipo: "mapa", mapa, m: { ...m, ...x }, costo: { ...costo }, ini: k(ini), meta: k(meta) });
+    yield [2, v({ [k(ini)]: "mira" }), "Hay que ir de la salida (S) a la meta (M) sin cruzar paredes."];
+    while (cola.length) {
+      const [, f, c] = sacarMenor(cola), n = k([f, c]);
+      if (n === k(meta)) {
+        const ruta = {}; for (let x = n; x !== undefined; x = padre[x]) ruta[x] = "listo";
+        for (const x in m) m[x] = "";
+        yield [6, v(ruta), `Camino más corto: ${costo[n]} pasos.`]; return costo[n];
+      }
+      m[n] = "cambio"; let nuevas = 0;
+      for (const w of vecinos(mapa, [f, c])) {
+        const nuevo = costo[n] + 1;
+        if (nuevo < (costo[k(w)] ?? inf)) {
+          costo[k(w)] = nuevo; padre[k(w)] = n; m[k(w)] = "mira"; nuevas++;
+          cola.push([nuevo + Math.abs(w[0] - meta[0]) + Math.abs(w[1] - meta[1]), ...w]);
+        }
+      }
+      yield [nuevas ? 11 : 9, v(), nuevas ? `Explora una celda y descubre ${nuevas} más.` : "Esta celda no abre camino nuevo."];
+    }
+  } },
+
+{ id: "punteros", grupo: "Técnicas", nombre: "Dos punteros", costo: "O(n), en vez de O(n²) probando todos los pares",
+  idea: "En una lista ordenada, dos marcas avanzan desde los extremos hasta encontrar el par que suma la meta.",
+  datos: () => { const d = distintos(9, 1, 60).sort((a, b) => a - b), i = azar(1, 3); return [d, d[i] + d[azar(i + 1, 7)]]; },
+  codigo: `def par_que_suma(a, meta):
+    i, j = 0, len(a) - 1
+    while i < j:
+        s = a[i] + a[j]
+        if s == meta:
+            return a[i], a[j]
+        if s < meta:
+            i += 1
+        else:
+            j -= 1`,
+  *pasos(d, meta) {
+    const a = fichas(d), n = `meta = ${meta}`; let i = 0, j = d.length - 1;
+    const f = c => ({ ...rango(0, i, "fuera", rango(j + 1, d.length, "fuera")), [i]: c, [j]: c });
+    yield [2, celdas(a, f("mira"), { i, j }, n), `Busca dos números que sumen ${meta}.`];
+    while (i < j) {
+      const s = d[i] + d[j], q = `${d[i]} + ${d[j]} = ${s}`;
+      if (s === meta) { yield [6, celdas(a, f("listo"), { i, j }, n), `${q}. Encontrado.`]; return [d[i], d[j]]; }
+      yield [4, celdas(a, f("mira"), { i, j }, n), `${q}: ${s < meta ? "falta, avanza la izquierda" : "sobra, retrocede la derecha"}.`];
+      if (s < meta) i++; else j--;
+      yield [s < meta ? 8 : 10, celdas(a, f("mira"), { i, j }, n), s < meta ? `Ahora prueba con ${d[i]}.` : `Ahora prueba con ${d[j]}.`];
+    }
+  } },
+{ id: "ventana", grupo: "Técnicas", nombre: "Ventana deslizante", costo: "O(n)",
+  idea: "Para la mayor suma de k datos seguidos no se vuelve a sumar todo: entra uno y sale otro.",
+  datos: () => [lista(10, 1, 20), 3],
+  codigo: `def mayor_suma(a, k):
+    suma = mejor = sum(a[:k])
+    for i in range(k, len(a)):
+        suma += a[i] - a[i - k]
+        mejor = max(mejor, suma)
+    return mejor`,
+  *pasos(d, k) {
+    const a = fichas(d); let s = d.slice(0, k).reduce((x, y) => x + y), mejor = s, en = 0;
+    const n = () => `suma = ${s}, mejor = ${mejor}`;
+    yield [2, celdas(a, rango(0, k, "mira"), {}, n()), `Suma los primeros ${k}: ${s}.`];
+    for (let i = k; i < d.length; i++) {
+      s += d[i] - d[i - k];
+      yield [4, celdas(a, { ...rango(i - k + 1, i + 1, "mira"), [i - k]: "cambio" }, { sale: i - k, entra: i }, n()), `Entra ${d[i]} y sale ${d[i - k]}: la suma es ${s}.`];
+      if (s > mejor) { mejor = s; en = i - k + 1; yield [5, celdas(a, rango(en, en + k, "listo"), {}, n()), `${s} es la mejor suma hasta ahora.`]; }
+    }
+    yield [6, celdas(a, rango(en, en + k, "listo"), {}, n()), `La mayor suma de ${k} seguidos es ${mejor}.`];
+    return mejor;
+  } },
+{ id: "reinas", grupo: "Técnicas", nombre: "Backtracking", costo: "Exponencial, pero descarta pronto lo que no sirve",
+  idea: "Coloca seis reinas sin que se ataquen. Prueba, y si se queda sin opciones, retrocede.",
+  datos: () => [6], sinDatos: true,
+  codigo: `def reinas(n, cols=()):
+    fila = len(cols)
+    if fila == n:
+        return cols
+    for c in range(n):
+        if segura(cols, c):
+            r = reinas(n, cols + (c,))
+            if r:
+                return r
+    return None`,
+  *pasos(n) {
+    const v = (cols, m = {}) => ({ tipo: "tablero", n, cols: cols.slice(), m });
+    function* poner(cols) {
+      const f = cols.length;
+      if (f === n) { yield [4, v(cols, Object.fromEntries(cols.map((c, i) => [i * n + c, "listo"]))), "Las seis reinas están a salvo."]; return cols; }
+      for (let c = 0; c < n; c++) {
+        const ataca = cols.findIndex((k, i) => k === c || Math.abs(k - c) === f - i);
+        if (ataca >= 0) yield [6, v(cols, { [f * n + c]: "cambio", [ataca * n + cols[ataca]]: "cambio" }), `Fila ${f + 1}, columna ${c + 1}: la ataca otra reina.`];
+        else {
+          yield [7, v([...cols, c], { [f * n + c]: "mira" }), `Fila ${f + 1}, columna ${c + 1}: casilla segura.`];
+          const r = yield* poner([...cols, c]);
+          if (r) return r;
+          yield [5, v(cols), `Sin salida. Vuelve a la fila ${f + 1} y prueba otra columna.`];
+        }
+      }
+      return null;
+    }
+    return yield* poner([]);
+  } },
+];
+
+// ---------------- Dibujo: convierte cada paso en piezas con nombre fijo ----------------
+const $ = id => document.getElementById(id);
+const svg = $("dibujo"), capaLineas = $("lineas"), capaPiezas = $("piezas");
+const NS = "http://www.w3.org/2000/svg";
+const crear = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+function componer(e, W, H) {
+  const P = [], L = [], cx = W / 2, cy = H / 2;
+  const pieza = (k, x, y, o) => P.push({ k, x, y, ...o });
+  const nota = (txt, y) => txt && pieza("nota", cx, y, { txt, cls: "suelto", f: 18 });
+  const marcas = (p, X, y) => {                                         // etiquetas i, j, medio...
+    const usados = {};
+    for (const n in p) { const f = usados[p[n]] = (usados[p[n]] ?? -1) + 1; pieza("p-" + n, X(p[n]), y + f * 20, { txt: n, cls: "indice", f: 16 }); }
+  };
+  if (e.tipo === "barras") {
+    const n = e.a.length, paso = Math.min(W / n, 72), x0 = cx - paso * (n - 1) / 2, base = H - 52, alto = Math.max(base - 44, 60);
+    e.a.forEach((d, i) => { const h = Math.max(d.v / 100 * alto, 4);
+      pieza("d" + d.id, x0 + i * paso, base, { bw: paso * .78, bh: h, txt: d.v, ty: -h - 14, f: Math.min(17, paso * .5), cls: e.m[i] }); });
+    marcas(e.p, i => x0 + i * paso, base + 18);
+  } else if (e.tipo === "celdas") {
+    const n = Math.max(e.a.length, 4), s = Math.min(W / n, 76), x0 = cx - s * (n - 1) / 2;
+    e.a.forEach((d, i) => pieza("d" + d.id, x0 + i * s, cy, { w: s * .88, h: s * .88, txt: d.v, f: s * .36, cls: e.m[i] }));
+    marcas(e.p, i => x0 + i * s, cy + s * .44 + 20); nota(e.nota, cy - s * .44 - 40);
+  } else if (e.tipo === "pila") {
+    const h = Math.min(54, (H - 40) / 6), w = Math.min(W * .8, 260), y0 = Math.min(H - 20 - h / 2, cy + h * 2.6);
+    L.push({ k: "piso", x1: cx - w * .6, y1: y0 + h / 2 + 4, x2: cx + w * .6, y2: y0 + h / 2 + 4 });
+    e.a.forEach((d, i) => pieza("d" + d.id, cx, y0 - i * h, { w, h: h * .88, txt: d.v, f: 18, cls: e.m[i] }));
+  } else if (e.tipo === "lista") {
+    const n = e.a.length, s = W / n, r = Math.min(s * .3, 36), X = i => s * (i + .5);
+    e.sig.forEach((j, i) => { if (j === null) return;
+      const d = Math.sign(j - i); L.push({ k: "e" + i, x1: X(i) + d * (r + 2), y1: cy, x2: X(j) - d * (r + 8), y2: cy, flecha: true, cls: d < 0 ? "listo" : "" }); });
+    e.a.forEach((d, i) => pieza("d" + d.id, X(i), cy, { r, txt: d.v, f: r * .62, cls: e.m[i] }));
+    marcas(e.p, X, cy + r + 24);
+  } else if (e.tipo === "arbol") {
+    const nivel = i => Math.floor(Math.log2(i)), X = i => W * ((i - 2 ** nivel(i)) + .5) / 2 ** nivel(i);
+    const alto = Math.min(H / 4.1, 110), Y = i => cy - alto * 1.45 + nivel(i) * alto, r = Math.min(27, W / 18);
+    for (const k in e.n) { const i = +k;
+      if (i > 1) L.push({ k: "e" + i, x1: X(i >> 1), y1: Y(i >> 1), x2: X(i), y2: Y(i) });
+      pieza("n" + i, X(i), Y(i), { r, txt: e.n[i], f: r * .72, cls: e.m[i] }); }
+    if (e.cae) pieza("cae", X(e.cae.i) + r * 2.1, Y(e.cae.i) - r * .9, { r: r * .8, txt: e.cae.v, f: r * .6, cls: "cambio" });
+  } else if (e.tipo === "grafo") {
+    const r = Math.min(27, W / 15), w = Math.min(W, 760), h = H - 76, X = n => cx + (NODOS[n][0] - .5) * w * .96, Y = n => 24 + r + (h - 2 * r - 8) * NODOS[n][1];
+    for (const [a, b] of PARES) {
+      L.push({ k: a + b, x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), cls: e.e[a + b] || e.e[b + a] || "" });
+      if (e.pesos) pieza("w" + a + b, (X(a) + X(b)) / 2, (Y(a) + Y(b)) / 2, { r: 13, txt: e.g[a][b], f: 15, cls: "" });
+    }
+    for (const n in NODOS) {
+      pieza("n" + n, X(n), Y(n), { r, txt: n, f: r * .75, cls: e.m[n] });
+      if (e.dist) pieza("s" + n, X(n), Y(n) - r - 13, { txt: e.dist[n] ?? "∞", cls: "indice", f: 17 });
+    }
+    nota(e.nota, H - 16);
+  } else if (e.tipo === "mapa") {
+    const s = Math.min(W / COLS, H / FILAS, 58), x0 = cx - s * (COLS - 1) / 2, y0 = cy - s * (FILAS - 1) / 2;
+    e.mapa.forEach((fila, f) => [...fila].forEach((c, j) => { const i = f * COLS + j;
+      pieza("c" + i, x0 + j * s, y0 + f * s, { w: s * .92, h: s * .92, f: s * .36,
+        txt: i === e.ini ? "S" : i === e.meta ? "M" : c === "#" ? "" : e.costo[i] ?? "", cls: c === "#" ? "pared" : e.m[i] }); }));
+  } else if (e.tipo === "tablero") {
+    const s = Math.min(W / e.n, H / e.n, 70), x0 = cx - s * (e.n - 1) / 2, y0 = cy - s * (e.n - 1) / 2;
+    for (let i = 0; i < e.n * e.n; i++) { const f = Math.floor(i / e.n), c = i % e.n;
+      pieza("c" + i, x0 + c * s, y0 + f * s, { w: s * .94, h: s * .94, f: s * .62, txt: e.cols[f] === c ? "♛" : "", cls: e.m[i] }); }
+  }
+  return { P, L };
+}
+
+const vivas = new Map();
+function sincronizar(capa, prefijo, items, nueva, poner) {
+  const quedan = new Set();
+  for (const it of items) {
+    const k = prefijo + it.k; quedan.add(k);
+    let el = vivas.get(k);
+    if (!el) { el = nueva(it); vivas.set(k, el); capa.append(el); }
+    poner(el, it);
+  }
+  for (const [k, el] of vivas) if (k.startsWith(prefijo) && !quedan.has(k)) { el.remove(); vivas.delete(k); }
+}
+
+function dibujar() {
+  const caja = svg.getBoundingClientRect(), estado = pasos[paso][1];
+  if (!caja.width) return;
+  svg.setAttribute("viewBox", `0 0 ${caja.width} ${caja.height}`);
+  svg.setAttribute("class", estado.tipo);
+  const { P, L } = componer(estado, caja.width, caja.height);
+  sincronizar(capaLineas, "L", L, it => it.flecha ? crear("line", { "marker-end": "url(#punta)" }) : crear("line"), (el, it) => {
+    for (const a of ["x1", "y1", "x2", "y2"]) el.setAttribute(a, it[a]);
+    el.setAttribute("class", it.cls || "");
+  });
+  sincronizar(capaPiezas, "P", P, it => {
+    const g = crear("g"); g.append(it.r ? crear("circle") : crear("rect", { rx: 4 }), crear("text")); return g;
+  }, (el, it) => {
+    const [fig, txt] = el.children;
+    el.style.transform = `translate(${it.x}px, ${it.y}px)`;
+    el.setAttribute("class", "p " + (it.cls || ""));
+    if (it.r) fig.setAttribute("r", it.r);
+    else {
+      const w = it.bw ?? it.w ?? 0, h = it.bh ?? it.h ?? 0;
+      fig.setAttribute("width", w); fig.setAttribute("height", h);
+      fig.setAttribute("x", -w / 2); fig.setAttribute("y", it.bh ? -h : -h / 2);
+      if (!w) fig.setAttribute("visibility", "hidden");
+    }
+    txt.textContent = it.txt ?? ""; txt.setAttribute("font-size", it.f || 16); txt.setAttribute("y", it.ty ?? 0);
+  });
+}
+
+const defs = crear("defs"), punta = crear("marker", { id: "punta", viewBox: "0 0 8 8", refX: 6, refY: 4, markerWidth: 5, markerHeight: 5, orient: "auto" });
+punta.append(crear("path", { d: "M0 0 8 4 0 8z", fill: "context-stroke" })); defs.append(punta); svg.prepend(defs);
+
+// ---------------- Código con colores ----------------
+const escapar = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function colorear(linea) {
+  return escapar(linea).replace(/(#.*$)|("[^"]*")|\b(def|for|while|if|else|return|in|not|and|or|is|None|continue|from|import)\b/g,
+    (t, c, s) => `<span class="${c ? "c" : s ? "s" : "k"}">${t}</span>`);
+}
+
+// ---------------- Reproductor ----------------
+let algo, pasos = [], paso = 0, jugando = true, reloj, enVista = false, datosActuales, resultado;
+const espera = () => 1500 / 1.42 ** ($("rapidez").value - 1);
+
+function mostrar(i) {
+  paso = Math.max(0, Math.min(i, pasos.length - 1));
+  const [linea, , mensaje] = pasos[paso];
+  $("mensaje").textContent = mensaje;
+  $("avance").value = paso;
+  $("avance").setAttribute("aria-valuetext", `Paso ${paso + 1} de ${pasos.length}`);
+  $("atras").disabled = paso === 0; $("adelante").disabled = paso === pasos.length - 1;
+  document.querySelectorAll("#codigo .l").forEach((l, k) => l.classList.toggle("aqui", k + 1 === linea));
+  document.documentElement.style.setProperty("--dur", Math.min(280, espera() * .8) + "ms");
+  dibujar();
+}
+
+function jugar(si) {
+  jugando = si; clearTimeout(reloj);
+  $("jugar").textContent = si ? "Pausar" : paso === pasos.length - 1 ? "Repetir" : "Reproducir";
+  $("mensaje").setAttribute("aria-live", si ? "off" : "polite");
+  if (si) reloj = setTimeout(avanzar, espera());
+}
+function avanzar() {
+  if (paso < pasos.length - 1) { mostrar(paso + 1); return jugar(true); }
+  if (enVista) {                                                        // en la portada va rotando
+    const muestra = ["quick", "bst", "aestrella", "merge", "dijkstra", "reinas"];
+    reloj = setTimeout(() => cargar(muestra[(muestra.indexOf(algo.id) + 1) % muestra.length]), 1500);
+  } else jugar(false);
+}
+
+function preparar() {
+  datosActuales = algo.datos();
+  pasos = [];
+  const it = algo.pasos(...structuredClone(datosActuales));
+  let r; while (!(r = it.next()).done) pasos.push(r.value);
+  resultado = r.value;
+  vivas.forEach(e => e.remove()); vivas.clear();
+  $("avance").max = pasos.length - 1;
+  mostrar(0);
+  jugar(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function cargar(id) {
+  algo = ALGORITMOS.find(a => a.id === id) || ALGORITMOS[0];
+  $("nombre").textContent = algo.nombre; $("idea").textContent = algo.idea; $("costo").textContent = algo.costo;
+  $("codigo").innerHTML = algo.codigo.split("\n").map(l => `<span class="l">${colorear(l) || " "}</span>`).join("");
+  $("nuevos").hidden = algo.sinDatos || algo.datos.length === 0 && !algo.datos().length;
+  $("selector").value = algo.id;
+  document.querySelectorAll("#menu button").forEach(b => b.setAttribute("aria-current", b.dataset.id === algo.id));
+  document.querySelector('#menu [aria-current="true"]').scrollIntoView({ block: "nearest" });
+  preparar();
+}
+
+for (const grupo of new Set(ALGORITMOS.map(a => a.grupo))) {
+  const h = document.createElement("h2"); h.textContent = grupo; $("menu").append(h);
+  const og = document.createElement("optgroup"); og.label = grupo; $("selector").append(og);
+  for (const a of ALGORITMOS.filter(a => a.grupo === grupo)) {
+    const b = document.createElement("button"); b.textContent = a.nombre; b.dataset.id = a.id;
+    b.onclick = () => cargar(a.id); $("menu").append(b);
+    og.append(new Option(a.nombre, a.id));
+  }
+}
+$("selector").onchange = e => cargar(e.target.value);
+$("jugar").onclick = () => { if (!jugando && paso === pasos.length - 1) mostrar(0); jugar(!jugando); };
+$("atras").onclick = () => { mostrar(paso - 1); jugar(false); };
+$("adelante").onclick = () => { mostrar(paso + 1); jugar(false); };
+$("nuevos").onclick = preparar;
+$("avance").oninput = e => { mostrar(+e.target.value); jugar(false); };
+addEventListener("keydown", e => {
+  if (/INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); $("jugar").click(); }
+  if (e.key === "ArrowRight") $("adelante").click();
+  if (e.key === "ArrowLeft") $("atras").click();
+});
+if (self !== top) document.body.classList.add("dentro");
+addEventListener("message", e => {
+  if (e.source !== parent || self === top) return;
+  enVista = e.data === "vista"; document.body.classList.toggle("vista", enVista); dibujar();
+});
+new ResizeObserver(() => pasos.length && dibujar()).observe($("escena"));
+cargar("quick");
+</script>
+</body>
+</html>

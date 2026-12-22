@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragón cursor</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    height: 100vh; overflow: hidden; background: #07070d; color: #fff;
+    font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: none; touch-action: none; }
+  nav {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 4px; padding: 5px; border-radius: 99px;
+    background: #16161fcc; border: 1px solid #ffffff1f;
+  }
+  nav button {
+    padding: 10px 20px; border: 0; border-radius: 99px; cursor: pointer;
+    background: none; color: #b9b9c8; font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1;
+    transition: background .25s, color .25s;
+  }
+  nav button:hover { color: #fff; }
+  nav button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  nav button[aria-pressed="true"] { background: var(--tono); color: #07070d; }
+  p {
+    position: fixed; bottom: 20px; width: 100%; padding: 0 16px; text-align: center;
+    font-size: 13px; color: #8c8c9e; pointer-events: none; transition: opacity 1s;
+  }
+  .vista nav, .vista p { display: none; }
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<nav aria-label="Tipo de dragón">
+  <button data-modo="fuego">Fuego</button>
+  <button data-modo="hielo">Hielo</button>
+  <button data-modo="sombra">Sombra</button>
+</nav>
+<p id="ayuda">Mueve el cursor para guiarlo. Mantén pulsado para lanzar su aliento. Teclas 1, 2 y 3 para cambiar.</p>
+
+<script>
+// ---------------- Configuración ----------------
+const SEGMENTOS = 48;        // largo del cuerpo
+const SEPARACION = 8;        // distancia entre segmentos
+const VELOCIDAD = 0.11;      // qué tan rápido persigue al cursor (0 a 1)
+const REPOSO = 2500;         // ms sin mover el cursor para volar solo
+const MAX_PARTICULAS = 700;
+
+const MODOS = {
+  fuego:  { tono: "#ff9a3d", cuerpo: ["#ffb347", "#ff4d12", "#8f1206"], ala: "255,84,20",
+            linea: "#ffc56b", ojo: "#fffbe0", chispas: ["#ffd75e", "#ff8a1f", "#ff3d0a"] },
+  hielo:  { tono: "#7fe9f5", cuerpo: ["#d8fbff", "#35c9dd", "#0b4f78"], ala: "70,205,230",
+            linea: "#c9f8ff", ojo: "#ffffff", chispas: ["#ffffff", "#8cecff", "#2fa8dd"] },
+  sombra: { tono: "#c08bff", cuerpo: ["#c78bff", "#7420d6", "#2a0a5c"], ala: "128,48,230",
+            linea: "#d9b0ff", ojo: "#ff5fd2", chispas: ["#b266ff", "#6a1fd0", "#e05cff"] },
+};
+
+// ---------------- Lienzo ----------------
+const lienzo = document.getElementById("lienzo");
+const ctx = lienzo.getContext("2d");
+const brillo = document.createElement("canvas");   // copia pequeña para el resplandor
+const bctx = brillo.getContext("2d");
+const pocoMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let W, H, dpr, escala;
+
+function ajustar() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  lienzo.width = W * dpr; lienzo.height = H * dpr;
+  brillo.width = Math.ceil(W / 6); brillo.height = Math.ceil(H / 6);
+  escala = Math.max(0.6, Math.min(1.25, Math.min(W, H) / 700));
+}
+addEventListener("resize", ajustar);
+ajustar();
+
+// ---------------- Estado ----------------
+let modo = "fuego", soplando = false, ultimoMov = -Infinity;
+const cursor = { x: W / 2, y: H / 2 };
+const cuerpo = Array.from({ length: SEGMENTOS }, (_, i) => ({ x: W / 2 - i * SEPARACION, y: H / 2, a: 0 }));
+let rumbo = 0, rapidez = 0, aleteo = 0;
+const particulas = [];
+
+function cambiarModo(nuevo) {
+  modo = nuevo;
+  document.documentElement.style.setProperty("--tono", MODOS[modo].tono);
+  document.querySelectorAll("nav button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.modo === modo));
+  for (let i = 0; i < SEGMENTOS; i += 2) emitir(cuerpo[i].x, cuerpo[i].y, Math.random() * 7, 3, 2);
+}
+
+// ---------------- Partículas ----------------
+function emitir(x, y, ang, vel, cantidad, aliento = false) {
+  if (pocoMovimiento) cantidad = Math.ceil(cantidad / 3);
+  const { chispas } = MODOS[modo];
+  while (cantidad-- > 0 && particulas.length < MAX_PARTICULAS) {
+    const a = ang + (Math.random() - .5) * (aliento ? .5 : 2.4);
+    const v = vel * (.4 + Math.random() * .8);
+    particulas.push({
+      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, modo, aliento,
+      vida: 1, gasto: (aliento ? .02 : .014) + Math.random() * .016,
+      r: (1.2 + Math.random() * 2.6) * escala * (aliento ? 1.7 : 1),
+      giro: Math.random() * 6.3, color: chispas[Math.random() * 3 | 0],
+    });
+  }
+}
+
+function moverParticulas(dt) {
+  for (let i = particulas.length - 1; i >= 0; i--) {
+    const p = particulas[i];
+    p.vida -= p.gasto * dt;
+    if (p.vida <= 0) { particulas[i] = particulas[particulas.length - 1]; particulas.pop(); continue; }
+    if (p.modo === "fuego") p.vy -= .055 * dt;            // las brasas suben
+    else if (p.modo === "hielo") p.vy += .035 * dt;       // los cristales caen
+    else { const g = .035 * dt, vx = p.vx;                // la sombra se enrosca
+           p.vx = vx * Math.cos(g) - p.vy * Math.sin(g);
+           p.vy = vx * Math.sin(g) + p.vy * Math.cos(g); }
+    const freno = .975 ** dt;
+    p.vx *= freno; p.vy *= freno;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.giro += .05 * dt;
+  }
+}
+
+function dibujarParticulas() {
+  ctx.globalCompositeOperation = "lighter";
+  for (const p of particulas) {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    if (p.modo === "hielo") {                             // esquirla alargada
+      const c = Math.cos(p.giro) * p.r, s = Math.sin(p.giro) * p.r;
+      ctx.globalAlpha = p.vida;
+      ctx.moveTo(p.x + c * 2.6, p.y + s * 2.6); ctx.lineTo(p.x - s * .7, p.y + c * .7);
+      ctx.lineTo(p.x - c * 2.6, p.y - s * 2.6); ctx.lineTo(p.x + s * .7, p.y - c * .7);
+    } else if (p.modo === "sombra") {                     // humo que se expande
+      ctx.globalAlpha = p.vida * .32;
+      ctx.arc(p.x, p.y, p.r * (1 + (1 - p.vida) * 3.5), 0, 6.3);
+    } else {                                              // brasa que se apaga
+      ctx.globalAlpha = p.vida;
+      ctx.arc(p.x, p.y, p.r * (p.aliento ? .7 + (1 - p.vida) * 1.6 : p.vida), 0, 6.3);
+    }
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
+
+// ---------------- Movimiento del dragón ----------------
+const diferencia = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+function moverDragon(dt, ahora) {
+  const cabeza = cuerpo[0];
+  let mx = cursor.x, my = cursor.y;
+  if (!soplando && ahora - ultimoMov > REPOSO) {          // vuelo libre
+    const t = ahora / 1000;
+    mx = W / 2 + Math.sin(t * .75) * W * .34;
+    my = H / 2 + Math.sin(t * 1.27 + 1) * H * .28;
+  }
+  const dx = mx - cabeza.x, dy = my - cabeza.y, d = Math.hypot(dx, dy);
+  const paso = Math.min(d * (1 - (1 - VELOCIDAD) ** dt), 30 * escala * dt);
+  if (d > 1) { cabeza.x += dx / d * paso; cabeza.y += dy / d * paso; }
+  if (d > 6) rumbo += diferencia(Math.atan2(dy, dx), rumbo) * (1 - .8 ** dt);
+  cabeza.a = rumbo;
+  rapidez += (paso / dt - rapidez) * .1 * dt;
+
+  const largo = SEPARACION * escala;
+  for (let i = 1; i < SEGMENTOS; i++) {
+    const p = cuerpo[i - 1], s = cuerpo[i];
+    // Cada segmento sigue al anterior sin doblarse de golpe
+    let a = Math.atan2(p.y - s.y, p.x - s.x);
+    a = p.a + Math.max(-.3, Math.min(.3, diferencia(a, p.a)));
+    a += Math.sin(ahora / 260 - i * .32) * .012 * dt;     // ondulación
+    s.a = a;
+    s.x = p.x - Math.cos(a) * largo; s.y = p.y - Math.sin(a) * largo;
+  }
+  aleteo += (.09 + Math.min(rapidez, 14) * .012) * dt;
+
+  if (Math.random() < (.25 + rapidez * .08) * dt) {
+    const s = cuerpo[Math.random() * SEGMENTOS | 0];
+    emitir(s.x, s.y, s.a + Math.PI, 1.2 + rapidez * .12, 1 + (rapidez > 6));
+  }
+  if (soplando) {
+    const b = local(cabeza, 34, 0);
+    emitir(b[0], b[1], rumbo, 13 * escala, Math.ceil(6 * dt), true);
+  }
+}
+
+// ---------------- Dibujo del dragón ----------------
+// Convierte (adelante, lado) relativo a un segmento en coordenadas de pantalla
+function local(s, f, l) {
+  const c = Math.cos(s.a), n = Math.sin(s.a);
+  f *= escala; l *= escala;
+  return [s.x + c * f - n * l, s.y + n * f + c * l];
+}
+
+function grosor(i) {
+  if (i < 10) return 6 + 7 * Math.sin(i / 10 * Math.PI / 2);         // cuello a pecho
+  return 13 * (1 - (i - 10) / (SEGMENTOS - 10)) ** 1.15 + .8;        // hasta la cola
+}
+
+function trazar(puntos, cerrar = true) {
+  ctx.beginPath();
+  puntos.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+  if (cerrar) ctx.closePath();
+}
+
+function dibujarAla(seg, lado, tam, m) {
+  const s = cuerpo[seg];
+  const k = .62 + .38 * Math.sin(aleteo - seg * .05);                // apertura del ala
+  const p = (f, l) => local(s, f * tam, l * tam * lado * k);
+  const hombro = p(4, 8), codo = p(30, 48), mano = p(16, 92);
+  const dedos = [p(-26, 122), p(-52, 92), p(-60, 56)], cierre = p(-44, 9);
+
+  const g = ctx.createRadialGradient(...hombro, 0, ...hombro, 130 * tam * escala);
+  g.addColorStop(0, `rgba(${m.ala},.75)`); g.addColorStop(1, `rgba(${m.ala},.16)`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(...hombro);
+  ctx.quadraticCurveTo(...p(24, 26), ...codo);
+  ctx.quadraticCurveTo(...p(28, 74), ...mano);
+  ctx.quadraticCurveTo(...p(0, 112), ...dedos[0]);
+  ctx.quadraticCurveTo(...p(-26, 98), ...dedos[1]);                  // borde festoneado
+  ctx.quadraticCurveTo(...p(-40, 70), ...dedos[2]);
+  ctx.quadraticCurveTo(...p(-38, 34), ...cierre);
+  ctx.closePath(); ctx.fill();
+
+  ctx.strokeStyle = m.linea; ctx.lineCap = "round";
+  ctx.lineWidth = 2.6 * escala * tam;
+  ctx.beginPath(); ctx.moveTo(...hombro);
+  ctx.quadraticCurveTo(...p(24, 26), ...codo);
+  ctx.quadraticCurveTo(...p(28, 74), ...mano); ctx.stroke();
+  ctx.lineWidth = 1.2 * escala * tam; ctx.globalAlpha = .7;
+  for (const [o, f] of [[mano, dedos[0]], [mano, dedos[1]], [codo, dedos[2]]]) {
+    ctx.beginPath(); ctx.moveTo(...o); ctx.lineTo(...f); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function dibujarPata(seg, lado, m) {
+  const s = cuerpo[seg], z = Math.sin(aleteo * .6 + seg) * 4;
+  ctx.strokeStyle = m.cuerpo[1]; ctx.lineWidth = 4 * escala; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const pie = local(s, -8 + z, 25 * lado);
+  trazar([local(s, 0, 8 * lado), local(s, 7 + z, 19 * lado), pie], false); ctx.stroke();
+  ctx.lineWidth = 1.5 * escala; ctx.strokeStyle = m.linea;
+  for (const f of [-9, -4, 1]) { trazar([pie, local(s, -8 + z + f, (32 - Math.abs(f + 4) * .4) * lado)], false); ctx.stroke(); }
+}
+
+function dibujarCabeza(m) {
+  const s = cuerpo[0], boca = soplando ? 5 : 0;
+  for (const l of [1, -1]) {                                         // cuernos y púas
+    ctx.fillStyle = m.linea;
+    ctx.beginPath(); ctx.moveTo(...local(s, 6, 5 * l));
+    ctx.quadraticCurveTo(...local(s, -8, 17 * l), ...local(s, -28, 17 * l));
+    ctx.quadraticCurveTo(...local(s, -9, 11 * l), ...local(s, -2, 7 * l)); ctx.fill();
+    ctx.fillStyle = m.cuerpo[1];
+    trazar([local(s, 8, 8 * l), local(s, -7, 19 * l), local(s, 0, 7 * l)]); ctx.fill();
+  }
+  const g = ctx.createLinearGradient(...local(s, -8, 0), ...local(s, 36, 0));
+  g.addColorStop(0, m.cuerpo[1]); g.addColorStop(1, m.cuerpo[0]);
+  ctx.fillStyle = g;
+  trazar([local(s, -9, 6), local(s, 4, 11), local(s, 14, 9), local(s, 22, 5 + boca * .5), local(s, 35, 4 + boca),
+          local(s, 37, 1 + boca * .6), local(s, 26, 0), local(s, 37, -1 - boca * .6), local(s, 35, -4 - boca),
+          local(s, 22, -5 - boca * .5), local(s, 14, -9), local(s, 4, -11), local(s, -9, -6)]);
+  ctx.fill();
+  for (const l of [1, -1]) {
+    ctx.fillStyle = "#07070d";
+    trazar([local(s, 5, 7.5 * l), local(s, 12, 7.5 * l), local(s, 17, 3.5 * l), local(s, 8, 3.5 * l)]); ctx.fill();
+    ctx.fillStyle = m.ojo;
+    ctx.beginPath(); ctx.arc(...local(s, 11, 5.4 * l), 1.9 * escala, 0, 6.3); ctx.fill();
+  }
+}
+
+function dibujarDragon() {
+  const m = MODOS[modo];
+  for (const l of [1, -1]) {
+    dibujarPata(9, l, m); dibujarPata(23, l, m);
+    dibujarAla(17, l, .6, m); dibujarAla(10, l, 1, m);
+  }
+  // Punta de la cola
+  const cola = cuerpo[SEGMENTOS - 1];
+  ctx.fillStyle = m.cuerpo[1];
+  trazar([local(cola, 8, 0), local(cola, -6, 10), local(cola, -28, 0), local(cola, -6, -10)]); ctx.fill();
+
+  // Cuerpo: contorno continuo con degradado por tramos
+  for (let i = SEGMENTOS - 2; i >= 0; i--) {
+    const a = cuerpo[i], b = cuerpo[i + 1], t = i / SEGMENTOS;
+    ctx.fillStyle = `color-mix(in srgb, ${m.cuerpo[2]} ${t * 100}%, ${m.cuerpo[1]})`;
+    trazar([local(a, 1, grosor(i)), local(b, 0, grosor(i + 1)), local(b, 0, -grosor(i + 1)), local(a, 1, -grosor(i))]);
+    ctx.fill();
+    if (i % 2 === 0) {                                               // escamas del lomo
+      const w = grosor(i);
+      ctx.fillStyle = m.cuerpo[0]; ctx.globalAlpha = .95 - t * .35;
+      trazar([local(a, 5, 0), local(a, -2, w * .42), local(a, -9, 0), local(a, -2, -w * .42)]); ctx.fill();
+      ctx.globalAlpha = .8; ctx.fillStyle = m.linea;                 // púas laterales
+      if (i > 2) for (const l of [1, -1]) {
+        trazar([local(a, 3, w * .92 * l), local(a, -8, (w + 5 * (1 - t)) * l), local(a, -4, w * .85 * l)]); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+  dibujarCabeza(m);
+}
+
+// ---------------- Bucle principal ----------------
+let previo = performance.now();
+function animar(ahora) {
+  const dt = Math.max(.1, Math.min((ahora - previo) / 16.67, 3));    // 1 = un cuadro a 60 FPS
+  previo = ahora;
+  moverDragon(dt, ahora);
+  moverParticulas(dt);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  dibujarParticulas();
+  dibujarDragon();
+
+  // Resplandor: se reduce la imagen, se desenfoca al ampliarla y se suma
+  bctx.clearRect(0, 0, brillo.width, brillo.height);
+  bctx.drawImage(lienzo, 0, 0, brillo.width, brillo.height);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.imageSmoothingQuality = "high";
+  for (const [e, alfa] of [[0, .34], [5, .16], [-5, .16], [12, .12], [-12, .12]]) {
+    ctx.globalAlpha = alfa;
+    ctx.drawImage(brillo, e, e, W, H);
+    if (e) ctx.drawImage(brillo, e, -e, W, H);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+
+  if (ahora - ultimoMov < REPOSO) {                                  // mira del cursor
+    ctx.strokeStyle = MODOS[modo].tono; ctx.lineWidth = 1.5; ctx.globalAlpha = .7;
+    ctx.beginPath(); ctx.arc(cursor.x, cursor.y, 5, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(animar);
+}
+
+// ---------------- Controles ----------------
+function mover(e) { cursor.x = e.clientX; cursor.y = e.clientY; ultimoMov = performance.now(); }
+addEventListener("pointermove", mover);
+lienzo.addEventListener("pointerdown", e => {
+  mover(e); soplando = true;
+  document.getElementById("ayuda").style.opacity = 0;
+});
+for (const ev of ["pointerup", "pointercancel", "blur"])
+  addEventListener(ev, () => { if (soplando) ultimoMov = performance.now(); soplando = false; });
+addEventListener("keydown", e => {
+  const m = Object.keys(MODOS)[+e.key - 1];
+  if (m) cambiarModo(m);
+});
+document.querySelectorAll("nav button").forEach(b =>
+  b.addEventListener("click", () => cambiarModo(b.dataset.modo)));
+
+// La portada avisa cuando solo muestra una vista previa: se ocultan los controles
+addEventListener("message", e => {
+  if (e.source === parent) document.body.classList.toggle("vista", e.data === "vista");
+});
+
+cambiarModo("fuego");
+requestAnimationFrame(animar);
+</script>
+</body>
+</html>
