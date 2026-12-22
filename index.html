@@ -41,8 +41,6 @@
            background: var(--acento); color: var(--fondo); transition: background .2s ease-out; }
   #abrir:hover { background: #ffc877; }
   #abrir:active { background: #f09c25; }
-  #codigo { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
-  #codigo:hover { color: var(--acento); }
 
   /* Proyecto abierto */
   #volver { position: fixed; z-index: 2; top: 16px; left: 16px; height: 44px; padding: 0 16px 0 12px; display: none;
@@ -78,7 +76,6 @@
     <small id="hecho"></small>
     <div id="acciones">
       <button id="abrir">Abrir</button>
-      <a id="codigo" target="_blank" rel="noopener">Ver código</a>
     </div>
   </section>
 </main>
@@ -124,8 +121,6 @@ function elegir(i) {
   botones[i].scrollIntoView({ block: "nearest" });
   $("detalle").textContent = p.detalle;
   $("hecho").textContent = p.hecho || "";
-  $("codigo").hidden = !p.codigo;
-  if (p.codigo) $("codigo").href = REPOSITORIO + p.codigo;
   marco.classList.remove("listo");
   marco.title = p.nombre;
   // replace() no agrega la vista previa al historial del botón Atrás
