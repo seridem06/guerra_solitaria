@@ -7,7 +7,7 @@
 <style>
   @font-face { font-family: "Figtree"; src: url(../fuentes/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
   @font-face { font-family: "JetBrains Mono"; src: url(../fuentes/jetbrains-mono.woff2) format("woff2"); font-display: swap; }
-  :root { --pizarra: #143229; --marco: #0d231c; --linea: #2f5548; --tiza: #f0f4ec; --suave: #a8c0b4;
+  :root { --pizarra: #000; --marco: #0c0c0f; --linea: #3d3d47; --tiza: #f5f5f5; --suave: #b9b9c4;
           --amarilla: #ffd95a; --coral: #ff8f73; --azul: #8fd0ff; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { height: 100vh; height: 100dvh; background: var(--pizarra); color: var(--tiza); font: 400 16px/1.5 "Figtree", sans-serif;
@@ -24,7 +24,11 @@
   #menu button[aria-current="true"] { background: var(--amarilla); color: var(--marco); font-weight: 600; }
   #selector { display: none; }
 
-  #titulo { grid-area: titulo; padding: 24px 32px 0; }
+  /* Lluvia de caracteres de fondo (de seridem06/matrix_white) */
+  #lluvia { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .38; pointer-events: none; }
+  .suelto > text, .indice > text, .barras g.p > text { paint-order: stroke; stroke: #000; stroke-width: 6px; stroke-linejoin: round; }
+
+  #titulo { grid-area: titulo; padding: 24px 32px 12px; background: #000000d9; }
   h1 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
   #idea { max-width: 62ch; margin-top: 4px; color: var(--suave); }
 
@@ -32,27 +36,27 @@
   svg#dibujo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   svg text { font-family: "Figtree", sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--tiza); font-weight: 600; }
   g.p { transition: transform var(--dur, .25s) ease-out; }
-  g.p > rect, g.p > circle { fill: #28503f; stroke: var(--suave); stroke-width: 1.5; transition: fill .15s, stroke .15s; }
+  g.p > rect, g.p > circle { fill: #202027; stroke: var(--suave); stroke-width: 1.5; transition: fill .15s, stroke .15s; }
   .mira > rect, .mira > circle { fill: var(--amarilla) !important; stroke: var(--amarilla) !important; }
   .cambio > rect, .cambio > circle { fill: var(--coral) !important; stroke: var(--coral) !important; }
   .listo > rect, .listo > circle { fill: var(--azul) !important; stroke: var(--azul) !important; }
   .mira > text, .cambio > text, .listo > text { fill: var(--marco); }
   .barras g.p > text { fill: var(--tiza); }
   .fuera { opacity: .3; }
-  .pared > rect { fill: var(--marco) !important; stroke: none !important; }
+  .pared > rect { fill: #000 !important; stroke: #2a2a32 !important; }
   .suelto > rect { fill: none !important; stroke: none !important; }
   .suelto > text { fill: var(--suave); }
   .indice > text { fill: var(--amarilla); font-weight: 700; }
-  line, path.f { stroke: #6f9585; stroke-width: 2; fill: none; transition: stroke .15s; }
+  line, path.f { stroke: #8b8b98; stroke-width: 2; fill: none; transition: stroke .15s; }
   line.mira { stroke: var(--amarilla); stroke-width: 4; } line.listo { stroke: var(--azul); stroke-width: 4; } line.cambio { stroke: var(--coral); stroke-width: 4; }
 
-  #mandos { grid-area: mandos; padding: 0 32px 24px; }
+  #mandos { grid-area: mandos; padding: 0 32px 24px; background: #000000d9; }
   #mensaje { min-height: 56px; display: flex; align-items: center; font-size: 19px; line-height: 1.35; font-weight: 500; }
   #avance { width: 100%; height: 24px; accent-color: var(--amarilla); cursor: pointer; }
   #botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
   #botones button { min-height: 44px; min-width: 44px; padding: 0 16px; border: 1px solid var(--linea); border-radius: 6px; background: var(--marco); cursor: pointer; font-weight: 600; transition: border-color .15s; }
   #botones button:hover:not(:disabled) { border-color: var(--amarilla); }
-  #botones button:active:not(:disabled) { background: #1b4336; }
+  #botones button:active:not(:disabled) { background: #26262e; }
   #botones button:disabled { opacity: .4; cursor: default; }
   #botones #jugar { background: var(--amarilla); border-color: var(--amarilla); color: var(--marco); min-width: 104px; }
   #botones label { display: flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--suave); }
@@ -73,7 +77,7 @@
     #menu { display: none; }
     #selector { display: block; min-height: 44px; margin: 8px 16px 0; padding: 0 12px; border-radius: 6px; border: 1px solid var(--linea); background: var(--marco); }
     .dentro #selector { margin: 16px 16px 0 68px; }
-    #titulo { padding: 16px 16px 0; } h1 { font-size: 26px; }
+    #titulo { padding: 16px 16px 8px; } h1 { font-size: 26px; }
     #escena { height: 44vh; min-height: 280px; margin: 0 16px; flex: none; }
     #mandos { padding: 0 16px 16px; } #mensaje { font-size: 17px; }
     #botones label { margin-left: 0; }
@@ -81,12 +85,13 @@
   }
   [hidden] { display: none !important; }
   /* Vista previa de la portada: solo el dibujo */
-  .vista { display: block; } .vista > :not(#escena):not(svg) { display: none !important; }
+  .vista { display: block; } .vista > :not(#escena):not(#lluvia) { display: none !important; }
   .vista #escena { position: fixed; inset: 8%; height: auto; margin: 0; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
+<canvas id="lluvia" aria-hidden="true"></canvas>
 <nav id="menu" aria-label="Algoritmos"></nav>
 <select id="selector" aria-label="Elegir algoritmo"></select>
 <div id="titulo"><h1 id="nombre"></h1><p id="idea"></p></div>
@@ -906,6 +911,34 @@ addEventListener("message", e => {
   if (e.source !== parent || self === top) return;
   enVista = e.data === "vista"; document.body.classList.toggle("vista", enVista); dibujar();
 });
+// ---------------- Fondo: lluvia de caracteres de seridem06/matrix_white ----------------
+const LLUVIA = { color: "rgb(250,250,250)", velocidad: 46, letra: 20 };   // el brillo se cambia en #lluvia { opacity }
+const CARACTERES = [..."゠アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフSERIDEMヘホマミムメモヤユヨラリルレワヰヱヲンヺ・ーヽヿ0123456789АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЬЮЯ"];
+const lluvia = $("lluvia"), tinta = lluvia.getContext("2d");
+let gotas = [];
+
+function ajustarLluvia() {
+  lluvia.width = innerWidth; lluvia.height = innerHeight;
+  tinta.fillStyle = "#000"; tinta.fillRect(0, 0, lluvia.width, lluvia.height);
+  const filas = Math.ceil(lluvia.height / LLUVIA.letra);
+  // Cada columna empieza a distinta altura para que el fondo se llene desde el inicio
+  gotas = Array.from({ length: Math.ceil(lluvia.width / LLUVIA.letra) }, () => azar(-filas, filas));
+}
+function llover() {
+  const t = LLUVIA.letra;
+  tinta.fillStyle = "rgba(0,0,0,.05)"; tinta.fillRect(0, 0, lluvia.width, lluvia.height);
+  tinta.fillStyle = LLUVIA.color; tinta.font = t + "px Arial, sans-serif";
+  gotas.forEach((y, i) => {
+    tinta.fillText(CARACTERES[azar(0, CARACTERES.length - 1)], i * t, y * t);
+    gotas[i] = y * t > lluvia.height && Math.random() > .975 ? 0 : y + 1;
+  });
+}
+ajustarLluvia();
+addEventListener("resize", () => { ajustarLluvia(); if (quieto) for (let i = 0; i < 60; i++) llover(); });
+const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+for (let i = 0; i < 60; i++) llover();                                  // ya empieza con lluvia en pantalla
+if (!quieto) setInterval(llover, LLUVIA.velocidad);
+
 new ResizeObserver(() => pasos.length && dibujar()).observe($("escena"));
 cargar("quick");
 </script>
